@@ -1,0 +1,427 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeQuery | Advanced Problem Search</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .glass { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(12px); }
+        .gradient-text { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .loader { width: 20px; height: 20px; border: 3px solid #e2e8f0; border-top: 3px solid #6366f1; border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .card-hover:hover { transform: translateY(-2px); border-color: #6366f1; box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.05); }
+        .progress-bar { transition: width 0.3s ease-in-out; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-[#f8fafc] text-slate-900 min-h-screen">
+
+    <nav class="sticky top-0 z-50 border-b border-slate-200 glass px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="bg-indigo-600 p-2 rounded-xl shadow-lg shadow-indigo-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+            </div>
+            <span class="text-xl font-extrabold tracking-tight gradient-text uppercase">CodeQuery</span>
+        </div>
+        <div id="index-status" class="flex items-center gap-4">
+            <div class="hidden md:flex flex-col items-end">
+                <div class="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">
+                    <div id="status-dot" class="w-2 h-2 bg-amber-400 rounded-full animate-pulse"></div>
+                    <span id="status-text">Warming Up...</span>
+                </div>
+                <div id="progress-container" class="w-32 h-1 bg-slate-100 rounded-full overflow-hidden hidden">
+                    <div id="progress-fill" class="progress-bar h-full bg-indigo-600 w-0"></div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <aside class="lg:col-span-3 space-y-6">
+            <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm sticky top-24 max-h-[85vh] overflow-y-auto custom-scrollbar">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="font-bold text-xs uppercase tracking-wider text-slate-400">Filters</h3>
+                    <button onclick="clearFilters()" class="text-xs text-indigo-600 font-bold hover:underline">Clear All</button>
+                </div>
+
+                <div class="mb-8">
+                    <label class="block text-xs font-bold text-slate-500 mb-3 uppercase tracking-widest">Platform</label>
+                    <div class="space-y-2" id="platform-filters">
+                        <label class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl cursor-pointer hover:bg-slate-100 transition-all border border-transparent">
+                            <input type="checkbox" value="LeetCode" onchange="resetAndSearch()" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500">
+                            <span class="text-sm font-semibold">LeetCode</span>
+                        </label>
+                        <label class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl cursor-pointer hover:bg-slate-100 transition-all border border-transparent">
+                            <input type="checkbox" value="Codeforces" onchange="resetAndSearch()" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500">
+                            <span class="text-sm font-semibold">Codeforces</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="mb-8">
+                    <label class="block text-xs font-bold text-slate-500 mb-3 uppercase tracking-widest">Difficulty (LeetCode)</label>
+                    <div class="flex flex-wrap gap-2 mb-4" id="lc-difficulty-filters"></div>
+                    
+                    <label class="block text-xs font-bold text-slate-500 mb-3 uppercase tracking-widest">Rating (Codeforces)</label>
+                    <div class="flex flex-wrap gap-2" id="cf-rating-filters"></div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-3 uppercase tracking-widest">Topic Tags</label>
+                    <div class="flex flex-wrap gap-2" id="tag-filters"></div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="lg:col-span-9 space-y-6">
+            <div class="relative group">
+                <div class="absolute inset-y-0 left-6 flex items-center pointer-events-none">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-slate-400 group-focus-within:text-indigo-500 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                </div>
+                <input 
+                    type="text" 
+                    id="search-box"
+                    oninput="resetAndSearch()"
+                    placeholder="Search 14,000+ problems (e.g. 'DP on Trees', 'Graph Dijkstra')..." 
+                    class="w-full pl-16 pr-6 py-6 bg-white border border-slate-200 rounded-[2rem] shadow-sm focus:ring-4 focus:ring-indigo-50 focus:border-indigo-200 outline-none text-xl font-medium transition-all"
+                >
+            </div>
+
+            <div class="flex items-center justify-between px-2 text-sm">
+                <div class="flex items-center gap-4 text-slate-500 font-medium">
+                    <span id="result-count">0 Results</span>
+                    <span class="w-1 h-1 bg-slate-300 rounded-full"></span>
+                    <span id="latency" class="text-emerald-600 font-mono italic">0ms</span>
+                </div>
+            </div>
+
+            <div id="results" class="space-y-4"></div>
+
+            <div id="pagination-container" class="py-10 text-center hidden">
+                <button onclick="loadMore()" class="px-10 py-4 bg-white border border-slate-200 rounded-2xl text-sm font-bold text-slate-700 hover:bg-slate-50 hover:border-indigo-300 transition-all shadow-sm active:scale-95">
+                    Load More Results
+                </button>
+            </div>
+
+            <div id="empty-state" class="hidden flex flex-col items-center justify-center py-32 bg-white rounded-[2rem] border-2 border-dashed border-slate-200">
+                <h3 class="text-xl font-bold text-slate-800">No matches found</h3>
+                <p class="text-slate-500 mt-2">Try different keywords or clearing filters.</p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        let problems = [];
+        let idf = {};
+        let dfCount = {};
+        let docVectors = [];
+        let docMagnitudes = []; // Stores magnitude of each doc vector for Cosine Similarity
+        let isIndexingReady = false;
+        let visibleCount = 50;
+        let currentSortedResults = [];
+
+        const SYNONYMS = {
+            "dynamic programming": "dp",
+            "graphs": "graph",
+            "trees": "tree",
+            "strings": "string",
+            "mathematics": "math",
+            "bitmasking": "bitmask",
+            "binary search": "binary search",
+            "depth first search": "dfs",
+            "breadth first search": "bfs"
+        };
+
+        const normalizeTerm = (term) => {
+            const t = String(term).toLowerCase().trim();
+            return SYNONYMS[t] || t;
+        };
+
+        const LC_DIFFICULTIES = ["Easy", "Medium", "Hard"];
+        const CF_RATINGS = ["<1200", "1200-1500", "1600-1900", "2000-2300", "2400-2700", "2800+"];
+        const TOP_TAGS = ["DP", "Greedy", "Graph", "Math", "String", "Tree", "Sorting", "Binary Search", "Hash Table", "DFS", "BFS"];
+
+        let activeFilters = { platforms: [], difficulties: [], ratings: [], tags: [] };
+
+        async function init() {
+            initFilterUI();
+            const statusText = document.getElementById('status-text');
+            const progressContainer = document.getElementById('progress-container');
+
+            try {
+                const response = await fetch('problems.json');
+                if (!response.ok) throw new Error();
+                problems = await response.json();
+                
+                statusText.textContent = "Indexing...";
+                progressContainer.classList.remove('hidden');
+                resetAndSearch();
+                startChunkedIndexing();
+            } catch (e) {
+                console.error("Error loading JSON", e);
+                statusText.textContent = "Error";
+            }
+        }
+
+        function startChunkedIndexing() {
+            const statusText = document.getElementById('status-text');
+            const progressFill = document.getElementById('progress-fill');
+            const statusDot = document.getElementById('status-dot');
+            const N = problems.length;
+            const CHUNK = 800;
+            let current = 0;
+
+            const tokenize = text => {
+                let processed = String(text).toLowerCase();
+                Object.keys(SYNONYMS).forEach(k => {
+                    if (k.includes(" ")) processed = processed.replace(new RegExp(k, 'g'), SYNONYMS[k]);
+                });
+                return (processed.match(/\w+/g) || []).map(normalizeTerm);
+            };
+
+            function pass1() {
+                const end = Math.min(current + CHUNK, N);
+                for (let i = current; i < end; i++) {
+                    const p = problems[i];
+                    const tagsStr = Array.isArray(p.tags) ? p.tags.join(' ') : '';
+                    const tokens = tokenize(`${p.title} ${tagsStr} ${p.content}`);
+                    const unique = new Set(tokens);
+                    unique.forEach(t => dfCount[t] = (dfCount[t] || 0) + 1);
+                    p._tokens = tokens;
+                }
+                current = end;
+                progressFill.style.width = `${Math.round((current/N)*50)}%`;
+                if (current < N) setTimeout(pass1, 5);
+                else {
+                    for (let t in dfCount) idf[t] = Math.log(N / (1 + dfCount[t]));
+                    current = 0;
+                    pass2();
+                }
+            }
+
+            function pass2() {
+                const end = Math.min(current + CHUNK, N);
+                for (let i = current; i < end; i++) {
+                    const tokens = problems[i]._tokens;
+                    const counts = {};
+                    tokens.forEach(t => counts[t] = (counts[t] || 0) + 1);
+                    const vec = {};
+                    let sumSq = 0;
+                    for (let t in counts) {
+                        if (idf[t]) {
+                            const val = (counts[t]/tokens.length) * idf[t];
+                            vec[t] = val;
+                            sumSq += val * val;
+                        }
+                    }
+                    docVectors[i] = vec;
+                    docMagnitudes[i] = Math.sqrt(sumSq);
+                    delete problems[i]._tokens;
+                }
+                current = end;
+                progressFill.style.width = `${50 + Math.round((current/N)*50)}%`;
+                if (current < N) setTimeout(pass2, 5);
+                else {
+                    isIndexingReady = true;
+                    statusText.textContent = `${problems.length} PROBLEMS READY`;
+                    statusDot.className = "w-2 h-2 bg-emerald-500 rounded-full";
+                    document.getElementById('progress-container').classList.add('hidden');
+                    runSearch();
+                }
+            }
+            pass1();
+        }
+
+        function resetAndSearch() {
+            visibleCount = 50;
+            runSearch();
+        }
+
+        function loadMore() {
+            visibleCount += 30;
+            updateView();
+        }
+
+        function checkRating(problemRating, activeRanges) {
+            if (!activeRanges.length) return true;
+            const val = parseInt(problemRating);
+            if (isNaN(val)) return false; 
+            return activeRanges.some(range => {
+                if (range === "<1200") return val < 1200;
+                if (range === "2800+") return val >= 2800;
+                const bounds = range.split('-').map(Number);
+                return val >= bounds[0] && val <= bounds[1];
+            });
+        }
+
+        function runSearch() {
+            if (!problems.length) return;
+            const start = performance.now();
+            const queryRaw = document.getElementById('search-box').value.trim();
+            
+            activeFilters.platforms = Array.from(document.querySelectorAll('#platform-filters input:checked')).map(i => i.value);
+
+            const filterCheck = (p) => {
+                if (activeFilters.platforms.length && !activeFilters.platforms.includes(p.platform)) return false;
+                if (activeFilters.difficulties.length && !activeFilters.difficulties.includes(p.difficulty)) return false;
+                if (activeFilters.ratings.length && !checkRating(p.difficulty, activeFilters.ratings)) return false;
+                if (activeFilters.tags.length) {
+                    const pTags = (p.tags || []).map(normalizeTerm);
+                    if (!activeFilters.tags.map(normalizeTerm).every(t => pTags.includes(t))) return false;
+                }
+                return true;
+            };
+
+            let results = [];
+            // Only perform vector search if engine is ready and query has enough characters
+            if (isIndexingReady && queryRaw.length > 2) {
+                let proc = queryRaw.toLowerCase();
+                Object.keys(SYNONYMS).forEach(k => { if(k.includes(" ")) proc = proc.replace(new RegExp(k, 'g'), SYNONYMS[k]); });
+                const qTokens = (proc.match(/\w+/g) || []).map(normalizeTerm);
+                
+                const qVec = {};
+                let qSumSq = 0;
+                qTokens.forEach(t => { if(idf[t]) qVec[t] = (qVec[t] || 0) + 1; });
+                for(let t in qVec) {
+                    qVec[t] = (qVec[t]/qTokens.length) * idf[t];
+                    qSumSq += qVec[t] * qVec[t];
+                }
+                const qMag = Math.sqrt(qSumSq);
+
+                results = problems.map((p, i) => {
+                    if (!filterCheck(p)) return null;
+                    let dotProduct = 0;
+                    const dVec = docVectors[i];
+                    const dMag = docMagnitudes[i];
+                    
+                    for(let t in qVec) if(dVec[t]) dotProduct += qVec[t] * dVec[t];
+                    
+                    // Cosine Similarity Formula: (A · B) / (||A|| * ||B||)
+                    let similarity = (qMag > 0 && dMag > 0) ? (dotProduct / (qMag * dMag)) : 0;
+                    
+                    // Clamp and score
+                    return similarity > 0 ? { ...p, score: Math.min(1, similarity) } : null;
+                }).filter(x => x).sort((a, b) => b.score - a.score);
+            } else {
+                const lowQ = queryRaw.toLowerCase();
+                results = problems.filter(p => {
+                    if (!filterCheck(p)) return false;
+                    return queryRaw.length < 2 || p.title.toLowerCase().includes(lowQ);
+                });
+            }
+
+            currentSortedResults = results;
+            document.getElementById('latency').textContent = `${(performance.now() - start).toFixed(1)}ms`;
+            document.getElementById('result-count').textContent = `${results.length} Results`;
+            updateView();
+        }
+
+        function updateView() {
+            const container = document.getElementById('results');
+            const pag = document.getElementById('pagination-container');
+            const emp = document.getElementById('empty-state');
+            const slice = currentSortedResults.slice(0, visibleCount);
+
+            if (!slice.length) {
+                container.innerHTML = '';
+                emp.classList.remove('hidden');
+                pag.classList.add('hidden');
+                return;
+            }
+
+            emp.classList.add('hidden');
+            container.innerHTML = slice.map(p => {
+                const isLC = p.platform === 'LeetCode';
+                const diffStr = String(p.difficulty);
+                const diffClass = ['Easy', '800', '900', '1000'].some(x => diffStr.includes(x)) ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 
+                                 ['Hard', '2100', '2400', '3000'].some(x => diffStr.includes(x)) ? 'bg-red-50 text-red-700 border-red-100' : 'bg-amber-50 text-amber-700 border-amber-100';
+
+                return `
+                    <div class="bg-white p-6 rounded-3xl border border-slate-200 card-hover transition-all group relative overflow-hidden shadow-sm">
+                        <div class="absolute left-0 top-0 bottom-0 w-1.5 ${isLC ? 'bg-amber-400' : 'bg-blue-500'}"></div>
+                        <div class="flex flex-col md:flex-row gap-6">
+                            <div class="flex-1 pr-4">
+                                <div class="flex items-center gap-3 mb-2">
+                                    <span class="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded border border-slate-100 bg-slate-50 text-slate-500">${p.platform}</span>
+                                    <span class="mono text-[10px] text-slate-400">#${p.id}</span>
+                                    ${p.score ? `<span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">Match: ${Math.round(p.score * 100)}%</span>` : ''}
+                                </div>
+                                <h3 class="text-xl font-bold mb-2 group-hover:text-indigo-600 transition-colors">${p.title}</h3>
+                                <div class="flex flex-wrap gap-2 mt-2">
+                                    ${p.tags.map(t => `<span class="text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-100 px-2.5 py-1 rounded-lg"># ${t}</span>`).join('')}
+                                </div>
+                            </div>
+                            <div class="md:w-44 flex flex-col justify-between items-end border-l border-slate-50 md:pl-6 gap-4">
+                                <div class="px-3 py-1 rounded-full text-[11px] font-bold border ${diffClass}">${p.difficulty}</div>
+                                <div class="w-full text-right">
+                                    <div class="text-[10px] font-bold text-slate-400 uppercase mb-1">Acceptance</div>
+                                    <div class="w-full bg-slate-100 h-1 rounded-full mb-4">
+                                        <div class="bg-indigo-500 h-full rounded-full" style="width: ${p.acceptance || 50}%"></div>
+                                    </div>
+                                    <a href="${p.link}" target="_blank" class="block w-full text-center bg-slate-900 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-indigo-600 transition-all shadow-md">SOLVE</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+            }).join('');
+            
+            if (visibleCount < currentSortedResults.length) pag.classList.remove('hidden');
+            else pag.classList.add('hidden');
+        }
+
+        function initFilterUI() {
+            const lcBox = document.getElementById('lc-difficulty-filters');
+            LC_DIFFICULTIES.forEach(d => lcBox.appendChild(createFilterBtn(d, 'difficulties')));
+            const cfBox = document.getElementById('cf-rating-filters');
+            CF_RATINGS.forEach(r => cfBox.appendChild(createFilterBtn(r, 'ratings')));
+            const tagBox = document.getElementById('tag-filters');
+            TOP_TAGS.forEach(t => tagBox.appendChild(createFilterBtn(t, 'tags')));
+        }
+
+        function createFilterBtn(label, type) {
+            const btn = document.createElement('button');
+            btn.className = "px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-600 hover:border-indigo-400 transition-all";
+            btn.textContent = label;
+            btn.onclick = () => {
+                const arr = activeFilters[type];
+                const idx = arr.indexOf(label);
+                if (idx > -1) {
+                    arr.splice(idx, 1);
+                    btn.classList.remove('bg-indigo-600', 'text-white', 'border-indigo-600');
+                    btn.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
+                } else {
+                    arr.push(label);
+                    btn.classList.add('bg-indigo-600', 'text-white', 'border-indigo-600');
+                    btn.classList.remove('bg-white', 'text-slate-600', 'border-slate-200');
+                }
+                resetAndSearch();
+            };
+            return btn;
+        }
+
+        function clearFilters() {
+            activeFilters = { platforms: [], difficulties: [], ratings: [], tags: [] };
+            document.querySelectorAll('input[type="checkbox"]').forEach(i => i.checked = false);
+            document.querySelectorAll('aside button').forEach(btn => {
+                if(btn.textContent !== 'Clear All') {
+                    btn.classList.remove('bg-indigo-600', 'text-white', 'border-indigo-600');
+                    btn.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
+                }
+            });
+            resetAndSearch();
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
